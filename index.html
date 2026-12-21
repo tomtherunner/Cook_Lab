@@ -380,17 +380,27 @@
         });
     }
 
-    // 3. Extract and replace number in string
+    // 3. Scale the first amount in the text (0,5 · 1.5 · 1/2 · 1 1/2 · 2-3)
     function scaleText(text, mult) {
-        const numRegex = /(\d+(\.\d+)?)/;
-        const match = text.match(numRegex);
+        const num = '\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?';
+        const match = text.match(new RegExp(`(${num})(?:(\\s*[-–]\\s*)(${num}))?`));
+        if (!match) return text;
 
-        if (match) {
-            const originalNum = parseFloat(match[0]);
-            const scaledNum = Math.ceil(originalNum * mult);
-            return text.replace(match[0], scaledNum);
-        }
-        return text;
+        const toNumber = s => s.trim().split(/\s+/).reduce((sum, part) => {
+            const [a, b] = part.replace(',', '.').split('/').map(Number);
+            return sum + (b === undefined ? a : a / b);
+        }, 0);
+
+        const sep = /\d,\d/.test(match[0]) ? ',' : /\d\.\d/.test(match[0]) ? '.'
+            : (1.1).toLocaleString().charAt(1);
+        const format = s => {
+            const value = Math.round((toNumber(s) * mult + Number.EPSILON) * 100) / 100;
+            return String(value).replace('.', sep);
+        };
+
+        let result = format(match[1]);
+        if (match[3]) result += match[2] + format(match[3]);
+        return text.replace(match[0], () => result);
     }
 
     // 4. THEME TOGGLE LOGIC (FIXED)
