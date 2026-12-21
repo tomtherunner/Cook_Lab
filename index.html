@@ -31,6 +31,7 @@
             --seg-bg: #eeeeef;
             --seg-item: #ffffff;
             --shadow: 0 20px 40px rgba(0, 0, 0, 0.04);
+            --pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.2V21h3.8L17.8 10 14 6.2zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8L19 8.9z'/%3E%3C/svg%3E");
             --system-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
             --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
@@ -250,6 +251,32 @@
             align-items: center;
             justify-content: center;
             transition: var(--transition);
+            position: relative;
+            width: 100%;
+            border: none;
+            font-family: var(--system-font);
+            cursor: pointer;
+        }
+
+        .result-badge:disabled { cursor: default; }
+
+        /* Pencil: this result can be overwritten */
+        .result-badge:not(:disabled)::after {
+            content: '';
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 10px;
+            height: 10px;
+            opacity: 0.6;
+            background: currentColor;
+            -webkit-mask: var(--pencil) center / contain no-repeat;
+            mask: var(--pencil) center / contain no-repeat;
+        }
+
+        .result-edit {
+            text-align: center;
+            padding: 12px 4px;
         }
 
         .dark-mode .result-badge { color: #5e5ce6; }
@@ -296,7 +323,7 @@
         <div class="config-section">
             <div id="mode-multiplier" class="field">
                 <label>Scaling Factor</label>
-                <input type="number" id="mult-input" value="2" step="0.1" oninput="updateAll()">
+                <input type="number" id="mult-input" value="2" step="any" oninput="exactFactor = null; updateAll()">
             </div>
 
             <div id="mode-portions" class="hidden">
@@ -317,23 +344,23 @@
         <div class="ingredients-list">
             <div class="row">
                 <input type="text" class="input-ing" placeholder="e.g. 250 g flour" oninput="updateAll()">
-                <div class="result-badge"></div>
+                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
                 <input type="text" class="input-ing" placeholder="e.g. 100 ml milk" oninput="updateAll()">
-                <div class="result-badge"></div>
+                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
                 <input type="text" class="input-ing" placeholder="e.g. 2 eggs" oninput="updateAll()">
-                <div class="result-badge"></div>
+                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
                 <input type="text" class="input-ing" placeholder="Sugar" oninput="updateAll()">
-                <div class="result-badge"></div>
+                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
                 <input type="text" class="input-ing" placeholder="Water" oninput="updateAll()">
-                <div class="result-badge"></div>
+                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
             </div>
         </div>
     </div>
@@ -341,6 +368,7 @@
 
 <script>
     let currentMode = 'multiplier';
+    let exactFactor = null; // unrounded factor, set when a result is overwritten
 
     // 1. Switch between Multiplier and Portions
     function switchMode(mode) {
@@ -359,7 +387,7 @@
         let multiplier = 1;
 
         if (currentMode === 'multiplier') {
-            multiplier = parseFloat(document.getElementById('mult-input').value) || 0;
+            multiplier = exactFactor ?? (parseFloat(document.getElementById('mult-input').value) || 0);
         } else {
             const orig = parseFloat(document.getElementById('port-orig').value) || 1;
             const dest = parseFloat(document.getElementById('port-dest').value) || 0;
@@ -374,22 +402,35 @@
             
             if (!inputVal) {
                 badge.innerText = "";
+                badge.disabled = true;
                 return;
             }
             badge.innerText = scaleText(inputVal, multiplier);
+            badge.disabled = !(firstAmount(inputVal) > 0);
         });
     }
 
-    // 3. Scale the first amount in the text (0,5 · 1.5 · 1/2 · 1 1/2 · 2-3)
-    function scaleText(text, mult) {
-        const num = '\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?';
-        const match = text.match(new RegExp(`(${num})(?:(\\s*[-–]\\s*)(${num}))?`));
-        if (!match) return text;
+    // 3. Amounts: 0,5 · 1.5 · 1/2 · 1 1/2 · 2-3
+    const NUM = '\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?';
+    const AMOUNT = new RegExp(`(${NUM})(?:(\\s*[-–]\\s*)(${NUM}))?`);
 
-        const toNumber = s => s.trim().split(/\s+/).reduce((sum, part) => {
+    function toNumber(s) {
+        return s.trim().split(/\s+/).reduce((sum, part) => {
             const [a, b] = part.replace(',', '.').split('/').map(Number);
             return sum + (b === undefined ? a : a / b);
         }, 0);
+    }
+
+    function firstAmount(text) {
+        const match = text.match(AMOUNT);
+        const value = match ? toNumber(match[1]) : 0;
+        return Number.isFinite(value) ? value : 0;
+    }
+
+    // Scale the first amount (or range) in the text
+    function scaleText(text, mult) {
+        const match = text.match(AMOUNT);
+        if (!match) return text;
 
         const sep = /\d,\d/.test(match[0]) ? ',' : /\d\.\d/.test(match[0]) ? '.'
             : (1.1).toLocaleString().charAt(1);
@@ -401,6 +442,46 @@
         let result = format(match[1]);
         if (match[3]) result += match[2] + format(match[3]);
         return text.replace(match[0], () => result);
+    }
+
+    // Overwrite a result: "500 g flour" -> 300 sets the factor to 0.6
+    function editResult(badge) {
+        const original = firstAmount(badge.closest('.row').querySelector('.input-ing').value);
+        const before = badge.innerText.match(AMOUNT)[1];
+
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.inputMode = 'decimal';
+        field.className = 'result-edit';
+        field.setAttribute('aria-label', 'Amount you have');
+        field.value = before;
+
+        let done = false;
+        const finish = save => {
+            if (done) return;
+            done = true;
+            const typed = field.value.trim();
+            field.remove();
+            badge.classList.remove('hidden');
+            const target = firstAmount(typed);
+            if (save && typed !== before && target > 0) setFactor(target / original);
+        };
+        field.onblur = () => finish(true);
+        field.onkeydown = e => {
+            if (e.key === 'Enter') finish(true);
+            if (e.key === 'Escape') finish(false);
+        };
+
+        badge.classList.add('hidden');
+        badge.after(field);
+        field.focus();
+        field.select();
+    }
+
+    function setFactor(factor) {
+        exactFactor = factor;
+        document.getElementById('mult-input').value = Number(factor.toPrecision(4));
+        switchMode('multiplier');
     }
 
     // 4. THEME TOGGLE LOGIC (FIXED)
