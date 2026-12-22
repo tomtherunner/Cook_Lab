@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="cs">
 <head>
     <link rel="icon" type="image/png" href="faviconCL.png">
     <link rel="apple-touch-icon" href="iconCL180.png">
@@ -10,7 +10,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CookLab — Recipe Scaling</title>
+    <title>CookLab – přepočet receptů</title>
     <style>
         /* Global Reset */
         * {
@@ -113,6 +113,37 @@
         #theme-toggle:checked + .toggle-label { background: #5e5ce6; }
         #theme-toggle:checked + .toggle-label:after { transform: translateX(18px); }
         #theme-toggle { display: none; }
+
+        /* --- Language Switch --- */
+        .lang-switch {
+            position: absolute;
+            top: 32px;
+            left: 32px;
+            z-index: 10;
+            display: flex;
+            height: 24px;
+            padding: 2px;
+            background: var(--seg-bg);
+            border-radius: 100px;
+        }
+
+        .lang-btn {
+            width: 30px;
+            border: none;
+            border-radius: 100px;
+            background: transparent;
+            color: var(--text-sub);
+            font-family: var(--system-font);
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .lang-btn.active {
+            background: var(--seg-item);
+            color: var(--text-main);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+        }
 
         /* --- Logo Header --- */
         .app-header {
@@ -238,6 +269,22 @@
             align-items: center;
         }
 
+        .add-row {
+            width: 100%;
+            min-height: 45px;
+            margin-top: 12px;
+            background: transparent;
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            color: #007aff;
+            font-family: var(--system-font);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .dark-mode .add-row { color: #5e5ce6; }
+
         .result-badge {
             background: var(--input-bg);
             padding: 12px 8px;
@@ -291,8 +338,14 @@
         @media (max-width: 400px) {
             .portion-grid { grid-template-columns: 1fr; }
             .card-content { padding: 24px 20px; }
+            .lang-switch { left: 20px; top: 26px; }
+            .theme-toggle-wrapper { right: 20px; top: 26px; }
             .row { grid-template-columns: 1fr 80px; }
             .logo { height: 28px; }
+        }
+
+        @media (max-width: 350px) {
+            .logo { display: none; }
         }
     </style>
 
@@ -307,6 +360,11 @@
         <label for="theme-toggle" class="toggle-label"></label>
     </div>
 
+    <div class="lang-switch" role="group" aria-label="Jazyk / Language">
+        <button type="button" class="lang-btn active" id="lang-cs" onclick="setLang('cs')" aria-label="Čeština">CZ</button>
+        <button type="button" class="lang-btn" id="lang-en" onclick="setLang('en')" aria-label="English">ENG</button>
+    </div>
+
     <div class="card-content">
         <header class="app-header">
             <div class="logo-wrapper">
@@ -316,59 +374,99 @@
         </header>
 
         <div class="segmented-control">
-            <button class="seg-btn active" id="seg-mult" onclick="switchMode('multiplier')">Multiplier</button>
-            <button class="seg-btn" id="seg-port" onclick="switchMode('portions')">Portions</button>
+            <button class="seg-btn active" id="seg-mult" onclick="switchMode('multiplier')" data-i18n="multiplier">Násobek</button>
+            <button class="seg-btn" id="seg-port" onclick="switchMode('portions')" data-i18n="portions">Porce</button>
         </div>
 
         <div class="config-section">
             <div id="mode-multiplier" class="field">
-                <label>Scaling Factor</label>
+                <label for="mult-input" data-i18n="factor">Násobek receptu</label>
                 <input type="number" id="mult-input" value="2" step="any" oninput="exactFactor = null; updateAll()">
             </div>
 
             <div id="mode-portions" class="hidden">
                 <div class="portion-grid">
                     <div class="field">
-                        <label>Original</label>
+                        <label for="port-orig" data-i18n="original">Porcí v receptu</label>
                         <input type="number" id="port-orig" value="4" oninput="updateAll()">
                     </div>
                     <div class="field">
-                        <label>Desired</label>
+                        <label for="port-dest" data-i18n="desired">Porcí chci</label>
                         <input type="number" id="port-dest" value="6" oninput="updateAll()">
                     </div>
                 </div>
-                <div id="calc-display" class="multiplier-hint">Multiplier: 1.5x</div>
+                <div id="calc-display" class="multiplier-hint">Násobek: 1,50×</div>
             </div>
         </div>
 
         <div class="ingredients-list">
             <div class="row">
-                <input type="text" class="input-ing" placeholder="e.g. 250 g flour" oninput="updateAll()">
-                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
+                <input type="text" class="input-ing" placeholder="např. 250 g mouky" data-i18n-ph="ph1" oninput="updateAll()">
+                <button type="button" class="result-badge" aria-label="Změnit množství" data-i18n-aria="change" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
-                <input type="text" class="input-ing" placeholder="e.g. 100 ml milk" oninput="updateAll()">
-                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
+                <input type="text" class="input-ing" placeholder="např. 100 ml mléka" data-i18n-ph="ph2" oninput="updateAll()">
+                <button type="button" class="result-badge" aria-label="Změnit množství" data-i18n-aria="change" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
-                <input type="text" class="input-ing" placeholder="e.g. 2 eggs" oninput="updateAll()">
-                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
+                <input type="text" class="input-ing" placeholder="např. 2 vejce" data-i18n-ph="ph3" oninput="updateAll()">
+                <button type="button" class="result-badge" aria-label="Změnit množství" data-i18n-aria="change" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
-                <input type="text" class="input-ing" placeholder="Sugar" oninput="updateAll()">
-                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
+                <input type="text" class="input-ing" placeholder="Cukr" data-i18n-ph="ph4" oninput="updateAll()">
+                <button type="button" class="result-badge" aria-label="Změnit množství" data-i18n-aria="change" onclick="editResult(this)" disabled></button>
             </div>
             <div class="row">
-                <input type="text" class="input-ing" placeholder="Water" oninput="updateAll()">
-                <button type="button" class="result-badge" aria-label="Change amount" onclick="editResult(this)" disabled></button>
+                <input type="text" class="input-ing" placeholder="Voda" data-i18n-ph="ph5" oninput="updateAll()">
+                <button type="button" class="result-badge" aria-label="Změnit množství" data-i18n-aria="change" onclick="editResult(this)" disabled></button>
             </div>
         </div>
+        <button type="button" class="add-row" onclick="addRow()" data-i18n="add">+ Přidat surovinu</button>
     </div>
 </div>
 
 <script>
     let currentMode = 'multiplier';
     let exactFactor = null; // unrounded factor, set when a result is overwritten
+
+    // 0. Languages (Czech is the default)
+    const TEXTS = {
+        cs: {
+            title: 'CookLab – přepočet receptů', sep: ',',
+            multiplier: 'Násobek', portions: 'Porce',
+            factor: 'Násobek receptu', original: 'Porcí v receptu', desired: 'Porcí chci',
+            ph1: 'např. 250 g mouky', ph2: 'např. 100 ml mléka', ph3: 'např. 2 vejce', ph4: 'Cukr', ph5: 'Voda',
+            ingredient: 'Surovina', add: '+ Přidat surovinu',
+            change: 'Změnit množství', have: 'Kolik mám'
+        },
+        en: {
+            title: 'CookLab — Recipe Scaling', sep: '.',
+            multiplier: 'Multiplier', portions: 'Portions',
+            factor: 'Scaling Factor', original: 'Original', desired: 'Desired',
+            ph1: 'e.g. 250 g flour', ph2: 'e.g. 100 ml milk', ph3: 'e.g. 2 eggs', ph4: 'Sugar', ph5: 'Water',
+            ingredient: 'Ingredient', add: '+ Add ingredient',
+            change: 'Change amount', have: 'Amount you have'
+        }
+    };
+    let lang = localStorage.getItem('cookLabLang') === 'en' ? 'en' : 'cs';
+    const t = key => TEXTS[lang][key];
+
+    function applyLang() {
+        document.documentElement.lang = lang;
+        document.title = t('title');
+        document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+        document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+        document.getElementById('lang-cs').classList.toggle('active', lang === 'cs');
+        document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+        updateAll();
+    }
+
+    function setLang(newLang) {
+        lang = newLang;
+        localStorage.setItem('cookLabLang', lang);
+        applyLang();
+    }
 
     // 1. Switch between Multiplier and Portions
     function switchMode(mode) {
@@ -392,7 +490,7 @@
             const orig = parseFloat(document.getElementById('port-orig').value) || 1;
             const dest = parseFloat(document.getElementById('port-dest').value) || 0;
             multiplier = dest / (orig || 1);
-            document.getElementById('calc-display').innerText = `Multiplier: ${multiplier.toFixed(2)}x`;
+            document.getElementById('calc-display').innerText = `${t('multiplier')}: ${multiplier.toFixed(2).replace('.', t('sep'))}×`;
         }
 
         const rows = document.querySelectorAll('.row');
@@ -433,7 +531,7 @@
         if (!match) return text;
 
         const sep = /\d,\d/.test(match[0]) ? ',' : /\d\.\d/.test(match[0]) ? '.'
-            : (1.1).toLocaleString().charAt(1);
+            : t('sep');
         const format = s => {
             const value = Math.round((toNumber(s) * mult + Number.EPSILON) * 100) / 100;
             return String(value).replace('.', sep);
@@ -453,7 +551,7 @@
         field.type = 'text';
         field.inputMode = 'decimal';
         field.className = 'result-edit';
-        field.setAttribute('aria-label', 'Amount you have');
+        field.setAttribute('aria-label', t('have'));
         field.value = before;
 
         let done = false;
@@ -484,6 +582,19 @@
         switchMode('multiplier');
     }
 
+    // Add an empty ingredient row and start typing in it
+    function addRow() {
+        const list = document.querySelector('.ingredients-list');
+        const row = list.lastElementChild.cloneNode(true);
+        const input = row.querySelector('.input-ing');
+        input.value = '';
+        input.dataset.i18nPh = 'ingredient';
+        input.placeholder = t('ingredient');
+        list.append(row);
+        updateAll();
+        input.focus();
+    }
+
     // 4. THEME TOGGLE LOGIC (FIXED)
     function toggleTheme() {
         const checkbox = document.getElementById('theme-toggle');
@@ -511,8 +622,8 @@
             checkbox.checked = false;
         }
         
-        // Run calculations once on startup
-        updateAll();
+        // Texts in the saved language + first calculation
+        applyLang();
     };
 </script>
 
